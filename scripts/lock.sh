@@ -23,11 +23,29 @@ if ! declare -F log >/dev/null; then
 fi
 
 ambil_lock() {
-  command -v flock >/dev/null 2>&1 || { log ERROR "perintah flock tidak tersedia (exit 1)"; exit 1; }
-  exec 200>"$LOCK_FILE" || { log ERROR "tidak bisa membuat file lock: $LOCK_FILE (exit 3)"; exit 3; }
-  if ! flock -n 200; then
-    log ERROR "lock aktif, proses backup lain sedang berjalan (exit 6)"
-    exit 6
+  if ! command -v flock >/dev/null 2>&1; then
+    log ERROR "perintah flock tidak tersedia (exit 1)"
+    return 1
   fi
-  log INFO "lock diperoleh: $LOCK_FILE"
+
+  if ! exec 200>"$LOCK_FILE"; then
+    log ERROR "tidak bisa membuka file lock: $LOCK_FILE (exit 3)"
+    return 3
+  fi
+
+  local kode
+  if flock -n -E 6 200; then
+    log INFO "lock diperoleh: $LOCK_FILE"
+    return 0
+  else
+    kode=$?
+  fi
+
+  if [ "$kode" -eq 6 ]; then
+    log ERROR "lock aktif, proses backup lain sedang berjalan (exit 6)"
+    return 6
+  fi
+
+  log ERROR "flock gagal mengambil lock (kode flock=$kode, exit 1)"
+  return 1
 }
