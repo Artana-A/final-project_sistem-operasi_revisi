@@ -52,7 +52,14 @@ fi
 if [ -f "$DIR_SKRIP/lock.sh" ]; then
   # shellcheck source=/dev/null
   source "$DIR_SKRIP/lock.sh"
-  ambil_lock >&2
+
+  if ambil_lock >&2; then
+    :
+  else
+    RC_LOCK=$?
+    catat_laporan "GAGAL" "$RC_LOCK" "-" "BELUM DIJALANKAN" "gagal mengambil lock"
+    exit "$RC_LOCK"
+  fi
 else
   log ERROR "modul lock.sh tidak ditemukan (exit 1)"
   exit 1
