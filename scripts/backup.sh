@@ -83,6 +83,9 @@ TIMESTAMP="$(date '+%Y%m%d_%H%M%S')"
 ID_BACKUP="${TMP_DIR##*.}"
 NAMA_ARSIP="backup_siakad_${TIMESTAMP}_${ID_BACKUP}.tar.gz"
 
+TMP_ARSIP="$TMP_DIR/$NAMA_ARSIP"
+TMP_MANIFEST="$TMP_DIR/${NAMA_ARSIP}.sha256"
+
 mapfile -t ITEM_SUMBER < <(ls -A "$SUMBER")
 if ! tar -czf "$TMP_ARSIP" -C "$SUMBER" "${ITEM_SUMBER[@]}" 2>/dev/null; then
   log ERROR "gagal membuat arsip tar di $TMP_ARSIP (exit 3)"
