@@ -62,15 +62,35 @@ if ! tar -tzf "$ARSIP" >/dev/null 2>&1; then
 fi
 
 #---- 3. Cek folder tujuan
-mkdir -p "$TUJUAN" 2>/dev/null
-if [ ! -d "$TUJUAN" ] || [ ! -w "$TUJUAN" ]; then
-  gagal 3 "Tujuan tidak dapat ditulis: $TUJUAN"
+TUJUAN="${TUJUAN%/}"
+[ -n "$TUJUAN" ] || gagal 3 "Tujuan restore tidak valid"
+
+if [ -e "$TUJUAN" ] || [ -L "$TUJUAN" ]; then
+  if [ -L "$TUJUAN" ] || [ ! -d "$TUJUAN" ] ||
+     [ ! -r "$TUJUAN" ] || [ ! -w "$TUJUAN" ] || [ ! -x "$TUJUAN" ]; then
+    gagal 3 "Tujuan tidak dapat digunakan: $TUJUAN"
+  fi
+
+  ISI_TUJUAN=$(ls -A -- "$TUJUAN") ||
+    gagal 3 "Tujuan tidak dapat diperiksa: $TUJUAN"
+  [ -z "$ISI_TUJUAN" ] || gagal 3 "Tujuan restore harus kosong: $TUJUAN"
 fi
 
-#---- 4. Restore
-if tar -xzf "$ARSIP" -C "$TUJUAN"; then
-  log INFO "Restore OK: arsip=$NAMA_ARSIP tujuan=$TUJUAN"
-  exit 0
-else
+INDUK_TUJUAN=$(dirname -- "$TUJUAN")
+mkdir -p -- "$INDUK_TUJUAN" 2>/dev/null ||
+  gagal 3 "Folder induk tujuan tidak dapat dibuat: $INDUK_TUJUAN"
+
+#---- 4. Ekstrak sementara, lalu pindahkan hasil
+TMP_RESTORE=$(mktemp -d -- "$INDUK_TUJUAN/.tmp_restore.XXXXXX") ||
+  gagal 3 "Folder sementara tidak dapat dibuat di: $INDUK_TUJUAN"
+trap 'rm -rf -- "$TMP_RESTORE"' EXIT
+
+tar -xzf "$ARSIP" -C "$TMP_RESTORE" ||
   gagal 5 "Proses ekstrak gagal: $NAMA_ARSIP"
-fi
+
+mv -T -- "$TMP_RESTORE" "$TUJUAN" ||
+  gagal 3 "Hasil restore tidak dapat dipindahkan ke: $TUJUAN"
+
+trap - EXIT
+log INFO "Restore OK: arsip=$NAMA_ARSIP tujuan=$TUJUAN"
+exit 0
