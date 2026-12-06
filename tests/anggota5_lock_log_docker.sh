@@ -19,7 +19,7 @@ cat > /tmp/pso-backup-tiruan.sh <<'EOS'
 #!/usr/bin/env bash
 NAMA="backup-tiruan"
 source "$PSO_SCRIPTS/lock.sh"
-ambil_lock
+ambil_lock || exit "$?"
 sleep "${1:-5}"
 log INFO "selesai"
 EOS
