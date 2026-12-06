@@ -80,9 +80,8 @@ cleanup() {
 trap cleanup EXIT
 
 TIMESTAMP="$(date '+%Y%m%d_%H%M%S')"
-NAMA_ARSIP="backup_siakad_${TIMESTAMP}.tar.gz"
-TMP_ARSIP="$TMP_DIR/$NAMA_ARSIP"
-TMP_MANIFEST="$TMP_DIR/${NAMA_ARSIP}.sha256"
+ID_BACKUP="${TMP_DIR##*.}"
+NAMA_ARSIP="backup_siakad_${TIMESTAMP}_${ID_BACKUP}.tar.gz"
 
 mapfile -t ITEM_SUMBER < <(ls -A "$SUMBER")
 if ! tar -czf "$TMP_ARSIP" -C "$SUMBER" "${ITEM_SUMBER[@]}" 2>/dev/null; then
@@ -102,10 +101,16 @@ fi
 ARSIP_FINAL="$TUJUAN/$NAMA_ARSIP"
 MANIFEST_FINAL="$TUJUAN/${NAMA_ARSIP}.sha256"
 
-if ! mv "$TMP_ARSIP" "$ARSIP_FINAL" || ! mv "$TMP_MANIFEST" "$MANIFEST_FINAL"; then
-  rm -f "$ARSIP_FINAL" "$MANIFEST_FINAL"
-  log ERROR "gagal memindahkan arsip/manifest ke $TUJUAN (exit 3)"
-  catat_laporan "GAGAL" 3 "-" "BELUM DIJALANKAN" "gagal publikasi arsip ke tujuan"
+if ! ln -T -- "$TMP_MANIFEST" "$MANIFEST_FINAL"; then
+  log ERROR "gagal menyimpan manifest di $TUJUAN (exit 3)"
+  catat_laporan "GAGAL" 3 "-" "BELUM DIJALANKAN" "gagal menyimpan manifest"
+  exit 3
+fi
+
+if ! ln -T -- "$TMP_ARSIP" "$ARSIP_FINAL"; then
+  rm -f -- "$MANIFEST_FINAL"
+  log ERROR "gagal menyimpan arsip di $TUJUAN (exit 3)"
+  catat_laporan "GAGAL" 3 "-" "BELUM DIJALANKAN" "gagal menyimpan arsip"
   exit 3
 fi
 
